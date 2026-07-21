@@ -1,0 +1,26 @@
+appId: com.jialu.jizhang
+productName: jialu记账
+directories:
+  buildResources: resources
+files:
+  - '!**/.vscode/*'
+  - '!src/*'
+  - '!electron.vite.config.*'
+  - '!{.eslintignore,.eslintrc.cjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
+  - '!{tsconfig.json,tsconfig.node.json,tsconfig.web.json}'
+electronDownload:
+  mirror: https://npmmirror.com/mirrors/electron/
+win:
+  target:
+    - nsis
+  artifactName: ${name}-${version}-setup.${ext}
+  signAndEditExecutable: false
+nsis:
+  artifactName: ${name}-${version}-setup.${ext}
+  shortcutName: jialu记账
+  uninstallDisplayName: jialu记账
+  createDesktopShortcut: always
+mac:
+  target:
+    - dmg
+  artifactName: ${name}-${version}.${ext}

@@ -1,0 +1,37 @@
+{
+  "name": "jialu-jizhang",
+  "version": "1.0.0",
+  "description": "jialu记账 - 个人日常消费记账工具",
+  "main": "./out/main/index.js",
+  "author": "jialu",
+  "license": "MIT",
+  "scripts": {
+    "dev": "node scripts/electron-launcher.js dev",
+    "build": "electron-vite build",
+    "preview": "node scripts/electron-launcher.js preview",
+    "postinstall": "electron-builder install-app-deps",
+    "pack": "electron-vite build && electron-builder --win",
+    "pack:mac": "electron-vite build && electron-builder --mac",
+    "pack:win": "electron-vite build && electron-builder --win"
+  },
+  "dependencies": {
+    "echarts": "^5.5.1",
+    "element-plus": "^2.9.1",
+    "pinia": "^2.3.0",
+    "sql.js": "^1.12.0",
+    "vue": "^3.5.13",
+    "vue-echarts": "^7.0.3",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@electron-toolkit/preload": "^3.0.1",
+    "@electron-toolkit/utils": "^3.0.0",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8",
+    "electron-vite": "^2.3.0",
+    "typescript": "^5.7.2",
+    "vite": "^5.4.0",
+    "vue-tsc": "^2.2.0"
+  }
+}
