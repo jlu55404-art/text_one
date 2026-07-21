@@ -1,86 +1,112 @@
 <template>
   <div class="expense-list-page">
-    <div class="page-card">
-      <h2 class="page-title">📋 账单列表</h2>
-
-      <!-- 筛选栏 -->
-      <div class="filter-bar">
-        <el-date-picker
-          v-model="filterMonth"
-          type="month"
-          placeholder="选择月份"
-          format="YYYY-MM"
-          value-format="YYYY-MM"
-          @change="loadExpenses"
-          clearable
-          style="width: 160px;"
-        />
-        <el-select
-          v-model="filterCategoryId"
-          placeholder="全部分类"
-          clearable
-          @change="loadExpenses"
-          style="width: 180px;"
-        >
-          <el-option
-            v-for="cat in primaryCategories"
-            :key="cat.id"
-            :label="cat.icon + ' ' + cat.name"
-            :value="cat.id"
-          />
-        </el-select>
-        <span class="filter-total" v-if="expenseList.length > 0">
-          共 {{ expenseList.length }} 条，合计：
-          <span class="amount-text">¥{{ totalAmount.toFixed(2) }}</span>
-        </span>
-      </div>
-
-      <!-- 账单列表 -->
-      <div v-if="expenseList.length === 0" class="empty-tip">
-        <p>📭 没有符合条件的账单记录</p>
-      </div>
-      <div v-else class="expense-table-wrapper">
-        <table class="expense-table">
-          <thead>
-            <tr>
-              <th>日期</th>
-              <th>分类</th>
-              <th>备注</th>
-              <th class="amount-col">金额</th>
-              <th class="action-col">操作</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="expense in expenseList" :key="expense.id">
-              <td class="date-cell">{{ expense.date }}</td>
-              <td>
-                <span class="cat-tag">
-                  {{ expense.primary_category_icon }} {{ expense.primary_category_name }} · {{ expense.category_name }}
-                </span>
-              </td>
-              <td class="note-cell">{{ expense.note || '-' }}</td>
-              <td class="amount-cell">¥{{ expense.amount.toFixed(2) }}</td>
-              <td class="action-cell">
-                <el-button size="small" type="danger" text @click="deleteExpense(expense.id)">
-                  删除
-                </el-button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+    <!-- 筛选栏 -->
+    <div class="filter-bar">
+      <van-field
+        v-model="filterMonthText"
+        readonly
+        is-link
+        placeholder="选择月份"
+        @click="showMonthPicker = true"
+        style="flex: 1; min-width: 0;"
+      />
+      <van-field
+        v-model="filterCategoryText"
+        readonly
+        is-link
+        placeholder="全部分类"
+        @click="showCategoryFilter = true"
+        style="flex: 1; min-width: 0;"
+      />
     </div>
+
+    <!-- 合计 -->
+    <div class="summary-bar" v-if="expenseList.length > 0">
+      <span>共 {{ expenseList.length }} 条，合计：</span>
+      <span class="total-amount">¥{{ totalAmount.toFixed(2) }}</span>
+    </div>
+
+    <!-- 列表 -->
+    <van-pull-refresh v-model="refreshing" @refresh="onRefresh">
+      <div v-if="expenseList.length === 0" class="empty-tip">
+        <van-empty description="没有符合条件的账单" />
+      </div>
+      <van-cell
+        v-for="expense in expenseList"
+        :key="expense.id"
+        :title="expense.date"
+        :label="(expense.primary_category_icon || '') + ' ' + (expense.primary_category_name || '') + ' · ' + expense.category_name + (expense.note ? ' — ' + expense.note : '')"
+        :value="'¥' + expense.amount.toFixed(2)"
+        value-class="list-amount"
+        swipeable
+      >
+        <template #right-icon>
+          <van-button
+            size="small"
+            type="danger"
+            plain
+            round
+            @click.stop="deleteExpense(expense.id)"
+            style="margin-left: 8px;"
+          >
+            删除
+          </van-button>
+        </template>
+      </van-cell>
+    </van-pull-refresh>
+
+    <!-- 月份选择 -->
+    <van-popup v-model:show="showMonthPicker" position="bottom" round>
+      <van-date-picker
+        v-model="currentMonthPicker"
+        title="选择月份"
+        :columns-type="['year', 'month']"
+        :min-date="new Date(2020, 0, 1)"
+        :max-date="new Date(2030, 11, 31)"
+        @confirm="onMonthConfirm"
+        @cancel="showMonthPicker = false"
+      />
+    </van-popup>
+
+    <!-- 分类筛选 -->
+    <van-popup v-model:show="showCategoryFilter" position="bottom" round>
+      <van-picker
+        title="选择分类"
+        :columns="categoryColumns"
+        @confirm="onCategoryConfirm"
+        @cancel="showCategoryFilter = false"
+      />
+    </van-popup>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { showToast, showConfirmDialog } from 'vant'
+import { database } from '@/database'
 
 const expenseList = ref<ExpenseRow[]>([])
-const primaryCategories = ref<CategoryRow[]>([])
 const filterMonth = ref('')
+const filterMonthText = ref('')
 const filterCategoryId = ref<number | null>(null)
+const filterCategoryText = ref('')
+const primaryCategories = ref<{ id: number; name: string; icon: string }[]>([])
+const refreshing = ref(false)
+
+const showMonthPicker = ref(false)
+const showCategoryFilter = ref(false)
+
+const currentMonthPicker = ref([
+  new Date().getFullYear().toString(),
+  (new Date().getMonth() + 1).toString().padStart(2, '0')
+])
+
+const categoryColumns = computed(() => {
+  return [
+    { text: '全部分类', value: 0 },
+    ...primaryCategories.value.map(c => ({ text: c.icon + ' ' + c.name, value: c.id }))
+  ]
+})
 
 const totalAmount = computed(() => {
   return expenseList.value.reduce((sum, e) => sum + e.amount, 0)
@@ -91,7 +117,6 @@ async function loadExpenses() {
 
   if (filterMonth.value) {
     filters.startDate = filterMonth.value + '-01'
-    // 计算月末日期
     const [year, month] = filterMonth.value.split('-').map(Number)
     const lastDay = new Date(year, month, 0).getDate()
     filters.endDate = `${filterMonth.value}-${String(lastDay).padStart(2, '0')}`
@@ -101,26 +126,51 @@ async function loadExpenses() {
     filters.categoryId = filterCategoryId.value
   }
 
-  expenseList.value = await window.api.getExpenseList(filters)
+  expenseList.value = await database.getExpenseList(filters)
+}
+
+function onMonthConfirm({ selectedValues }: { selectedValues: string[] }) {
+  const month = `${selectedValues[0]}-${selectedValues[1].padStart(2, '0')}`
+  filterMonth.value = month
+  filterMonthText.value = month
+  showMonthPicker.value = false
+  loadExpenses()
+}
+
+function onCategoryConfirm({ selectedOptions }: { selectedOptions: { text: string; value: number }[] }) {
+  const opt = selectedOptions[0]
+  if (opt.value === 0) {
+    filterCategoryId.value = null
+    filterCategoryText.value = ''
+  } else {
+    filterCategoryId.value = opt.value
+    filterCategoryText.value = opt.text
+  }
+  showCategoryFilter.value = false
+  loadExpenses()
 }
 
 async function deleteExpense(id: number) {
   try {
-    await ElMessageBox.confirm('确定要删除这条记录吗？', '确认删除', {
-      confirmButtonText: '确定',
-      cancelButtonText: '取消',
-      type: 'warning'
+    await showConfirmDialog({
+      title: '确认删除',
+      message: '确定要删除这条记录吗？'
     })
-    await window.api.deleteExpense(id)
-    ElMessage.success('已删除')
+    await database.deleteExpense(id)
+    showToast('已删除')
     await loadExpenses()
   } catch {
     // 用户取消
   }
 }
 
+async function onRefresh() {
+  await loadExpenses()
+  refreshing.value = false
+}
+
 onMounted(async () => {
-  const data = await window.api.getAllCategories()
+  const data = await database.getAllCategories()
   primaryCategories.value = data.primary
   await loadExpenses()
 })
@@ -128,94 +178,35 @@ onMounted(async () => {
 
 <style scoped>
 .expense-list-page {
-  max-width: 900px;
-  margin: 0 auto;
+  padding: 12px;
 }
 
 .filter-bar {
   display: flex;
-  gap: 12px;
-  align-items: center;
-  margin-bottom: 20px;
-  flex-wrap: wrap;
+  gap: 8px;
 }
 
-.filter-total {
-  margin-left: auto;
+.summary-bar {
+  padding: 12px 16px;
   font-size: 14px;
   color: #666;
+  text-align: right;
+}
+
+.total-amount {
+  font-weight: 700;
+  color: #e74c3c;
+  font-size: 18px;
+}
+
+.list-amount {
+  font-weight: 700;
+  color: #e74c3c;
+  font-size: 15px;
+  flex-shrink: 0;
 }
 
 .empty-tip {
-  text-align: center;
-  color: #999;
-  padding: 60px 0;
-  font-size: 16px;
-}
-
-.expense-table-wrapper {
-  overflow-x: auto;
-}
-
-.expense-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.expense-table th {
-  text-align: left;
-  padding: 12px 12px;
-  font-weight: 600;
-  color: #666;
-  border-bottom: 2px solid #ebeef5;
-  font-size: 13px;
-  white-space: nowrap;
-}
-
-.expense-table td {
-  padding: 14px 12px;
-  border-bottom: 1px solid #f0f0f0;
-  font-size: 14px;
-}
-
-.expense-table tbody tr:hover {
-  background-color: #f8fafc;
-}
-
-.date-cell {
-  color: #666;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
-.cat-tag {
-  display: inline-block;
-  padding: 2px 8px;
-  background-color: #f0f2f5;
-  border-radius: 4px;
-  font-size: 13px;
-}
-
-.note-cell {
-  color: #999;
-  max-width: 200px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.amount-cell {
-  font-weight: 700;
-  color: #e74c3c;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.amount-col {
-  text-align: right;
-}
-
-.action-cell {
-  text-align: center;
+  padding-top: 40px;
 }
 </style>

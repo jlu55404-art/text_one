@@ -1,44 +1,19 @@
 <template>
   <div class="category-picker">
-    <div class="picker-row">
-      <!-- 一级分类 -->
-      <el-select
-        v-model="selectedPrimaryId"
-        placeholder="选择大类"
-        size="large"
-        @change="onPrimaryChange"
-        style="width: 160px;"
-      >
-        <el-option
-          v-for="cat in primaryCategories"
-          :key="cat.id"
-          :label="cat.icon + ' ' + cat.name"
-          :value="cat.id"
-        />
-      </el-select>
-
-      <!-- 二级分类 -->
-      <el-select
-        v-model="selectedSecondaryId"
-        placeholder="选择小类"
-        size="large"
-        :disabled="!selectedPrimaryId"
-        @change="onSecondaryChange"
-        style="width: 180px;"
-      >
-        <el-option
-          v-for="cat in secondaryCategories"
-          :key="cat.id"
-          :label="cat.name"
-          :value="cat.id"
-        />
-      </el-select>
-    </div>
+    <van-picker
+      :columns="columns"
+      @confirm="onConfirm"
+      @cancel="onCancel"
+      :default-index="defaultIndex"
+      title="选择消费分类"
+      show-toolbar
+    />
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
+import { database } from '@/database'
 
 const props = defineProps<{
   modelValue?: number | null
@@ -46,66 +21,70 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   'update:modelValue': [value: number | null]
-  'change': [value: number | null]
+  'done': []
 }>()
 
-const primaryCategories = ref<CategoryRow[]>([])
-const secondaryCategories = ref<CategoryRow[]>([])
-const selectedPrimaryId = ref<number | null>(null)
-const selectedSecondaryId = ref<number | null>(null)
+const categories = ref<{ primary: CategoryRow[]; secondary: CategoryRow[] }>({ primary: [], secondary: [] })
 
-async function loadCategories() {
-  const data = await window.api.getAllCategories()
-  primaryCategories.value = data.primary
-}
+const columns = computed(() => {
+  const cols: { text: string; value: number | string; children?: { text: string; value: number }[] }[] = []
 
-function findSecondaryPrimaryId(secondaryId: number): number | null {
-  for (const cat of secondaryCategories.value) {
-    if (cat.id === secondaryId) return cat.parent_id
+  for (const primary of categories.value.primary) {
+    const children = categories.value.secondary
+      .filter(c => c.parent_id === primary.id)
+      .map(c => ({ text: c.name, value: c.id }))
+
+    cols.push({
+      text: primary.icon + ' ' + primary.name,
+      value: primary.id,
+      children: children.length > 0 ? children : [{ text: primary.name, value: primary.id }]
+    })
   }
-  // If not found in current list, we need broader search (not ideal but handles edge case)
-  return null
-}
 
-async function onPrimaryChange(primaryId: number | null) {
-  if (primaryId) {
-    secondaryCategories.value = await window.api.getSecondaryCategories(primaryId)
-  } else {
-    secondaryCategories.value = []
-  }
-  selectedSecondaryId.value = null
-  emit('update:modelValue', null)
-  emit('change', null)
-}
+  return cols
+})
 
-function onSecondaryChange(secondaryId: number | null) {
-  emit('update:modelValue', secondaryId)
-  emit('change', secondaryId)
-}
+// 查找当前选中值对应的列位置
+const defaultIndex = ref<[number, number]>([0, 0])
 
-// 如果传入了初始值，自动定位
-async function initWithValue() {
-  if (props.modelValue) {
-    const allData = await window.api.getAllCategories()
-    const secCat = allData.secondary.find(c => c.id === props.modelValue)
-    if (secCat && secCat.parent_id) {
-      selectedPrimaryId.value = secCat.parent_id
-      secondaryCategories.value = await window.api.getSecondaryCategories(secCat.parent_id)
-      selectedSecondaryId.value = secCat.id
+async function findDefaultIndex() {
+  if (!props.modelValue) return
+
+  const data = await database.getAllCategories()
+  const secCat = data.secondary.find(c => c.id === props.modelValue)
+  if (secCat && secCat.parent_id) {
+    const primaryIdx = data.primary.findIndex(c => c.id === secCat.parent_id)
+    const secondaryIdx = data.secondary
+      .filter(c => c.parent_id === secCat.parent_id)
+      .findIndex(c => c.id === secCat.id)
+    if (primaryIdx >= 0 && secondaryIdx >= 0) {
+      defaultIndex.value = [primaryIdx, secondaryIdx]
     }
   }
 }
 
+function onConfirm({ selectedOptions }: { selectedOptions: { value: number; text: string }[] }) {
+  // 取最后一列（二级分类）的值
+  const lastOption = selectedOptions[selectedOptions.length - 1]
+  const categoryId = lastOption.value
+
+  emit('update:modelValue', categoryId)
+  emit('done')
+}
+
+function onCancel() {
+  emit('done')
+}
+
 onMounted(async () => {
-  await loadCategories()
-  await initWithValue()
+  const data = await database.getAllCategories()
+  categories.value = data
+  await findDefaultIndex()
 })
 </script>
 
 <style scoped>
-.picker-row {
-  display: flex;
-  gap: 12px;
-  align-items: center;
+.category-picker {
+  padding: 0;
 }
 </style>

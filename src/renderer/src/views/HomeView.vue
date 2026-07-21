@@ -1,7 +1,7 @@
 <template>
   <div class="home">
     <!-- 今日消费概览 -->
-    <div class="page-card today-overview">
+    <div class="today-overview">
       <p class="overview-label">今日消费</p>
       <p class="overview-amount">¥{{ todayTotal.toFixed(2) }}</p>
     </div>
@@ -9,49 +9,57 @@
     <!-- 快捷记账 -->
     <div class="page-card quick-add">
       <h3 class="section-title">快捷记账</h3>
-      <div class="quick-add-form">
-        <el-input
-          v-model="quickAmount"
-          placeholder="输入金额"
-          type="number"
-          size="large"
-          class="amount-input"
-          @keyup.enter="quickAddExpense"
-        >
-          <template #prefix>
-            <span style="color: #999; font-weight: 600;">¥</span>
-          </template>
-        </el-input>
-        <CategoryPicker v-model="quickCategoryId" @change="onQuickCategoryChange" />
-        <el-button type="primary" size="large" @click="quickAddExpense" :disabled="!canQuickAdd">
-          记一笔
-        </el-button>
-      </div>
+      <van-field
+        v-model="quickAmount"
+        type="number"
+        placeholder="输入金额"
+        size="large"
+        class="amount-field"
+        @keyup.enter="quickAddExpense"
+      >
+        <template #left-icon>
+          <span style="color: #999; font-weight: 600; font-size: 18px;">¥</span>
+        </template>
+      </van-field>
+      <CategoryPicker v-model="quickCategoryId" />
+      <van-button
+        type="primary"
+        block
+        round
+        @click="quickAddExpense"
+        :disabled="!canQuickAdd"
+        style="margin-top: 12px;"
+      >
+        记一笔
+      </van-button>
     </div>
 
     <!-- 今日消费列表 -->
     <div class="page-card today-list">
       <h3 class="section-title">今日账单</h3>
       <div v-if="todayList.length === 0" class="empty-tip">
-        <p>😊 今天还没有消费记录</p>
+        <van-empty description="今天还没有消费记录" />
       </div>
-      <div v-else class="expense-items">
-        <div v-for="expense in todayList" :key="expense.id" class="expense-item">
+      <van-cell
+        v-for="expense in todayList"
+        :key="expense.id"
+        :title="(expense.primary_category_name || '') + ' · ' + expense.category_name"
+        :label="expense.note || undefined"
+        :value="'¥' + expense.amount.toFixed(2)"
+        value-class="expense-value"
+      >
+        <template #icon>
           <span class="expense-icon">{{ expense.primary_category_icon || expense.category_icon }}</span>
-          <div class="expense-info">
-            <span class="expense-category">{{ expense.primary_category_name }} · {{ expense.category_name }}</span>
-            <span class="expense-note" v-if="expense.note">{{ expense.note }}</span>
-          </div>
-          <span class="expense-amount">¥{{ expense.amount.toFixed(2) }}</span>
-        </div>
-      </div>
+        </template>
+      </van-cell>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { ElMessage } from 'element-plus'
+import { showToast } from 'vant'
+import { database } from '@/database'
 import CategoryPicker from '@/components/CategoryPicker.vue'
 
 const todayTotal = ref(0)
@@ -64,26 +72,26 @@ const canQuickAdd = computed(() => {
 })
 
 async function loadTodayData() {
-  todayTotal.value = await window.api.getTodayTotal()
-  todayList.value = await window.api.getTodayList()
-}
-
-function onQuickCategoryChange(_categoryId: number | null) {
-  // handled by v-model
+  todayTotal.value = await database.getTodayTotal()
+  todayList.value = await database.getTodayList()
 }
 
 async function quickAddExpense() {
   if (!canQuickAdd.value) return
   const today = new Date().toISOString().split('T')[0]
-  await window.api.addExpense({
-    amount: Number(quickAmount.value),
-    categoryId: quickCategoryId.value!,
-    date: today
-  })
-  ElMessage.success('记账成功！')
-  quickAmount.value = ''
-  quickCategoryId.value = null
-  await loadTodayData()
+  try {
+    await database.addExpense({
+      amount: Number(quickAmount.value),
+      categoryId: quickCategoryId.value!,
+      date: today
+    })
+    showToast('记账成功！')
+    quickAmount.value = ''
+    quickCategoryId.value = null
+    await loadTodayData()
+  } catch {
+    showToast('保存失败，请重试')
+  }
 }
 
 onMounted(() => {
@@ -93,15 +101,16 @@ onMounted(() => {
 
 <style scoped>
 .home {
-  max-width: 800px;
-  margin: 0 auto;
+  padding: 12px;
 }
 
 .today-overview {
   text-align: center;
-  margin-bottom: 20px;
+  padding: 24px 16px;
+  margin-bottom: 12px;
   background: linear-gradient(135deg, #409eff 0%, #337ecc 100%);
   color: #fff;
+  border-radius: 12px;
 }
 
 .overview-label {
@@ -117,82 +126,30 @@ onMounted(() => {
 }
 
 .quick-add {
-  margin-bottom: 20px;
+  margin-bottom: 12px;
 }
 
 .section-title {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
   color: #1a1a2e;
 }
 
-.quick-add-form {
+.expense-icon {
+  font-size: 24px;
+  margin-right: 8px;
   display: flex;
-  gap: 12px;
   align-items: center;
 }
 
-.amount-input {
-  width: 200px;
-  flex-shrink: 0;
+.expense-value {
+  font-weight: 700;
+  color: #e74c3c;
+  font-size: 16px;
 }
 
 .today-list {
-  min-height: 200px;
-}
-
-.empty-tip {
-  text-align: center;
-  color: #999;
-  padding: 40px 0;
-  font-size: 15px;
-}
-
-.expense-items {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.expense-item {
-  display: flex;
-  align-items: center;
-  padding: 12px;
-  border-radius: 8px;
-  transition: background-color 0.2s;
-}
-
-.expense-item:hover {
-  background-color: #f5f7fa;
-}
-
-.expense-icon {
-  font-size: 28px;
-  margin-right: 12px;
-}
-
-.expense-info {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-}
-
-.expense-category {
-  font-size: 14px;
-  color: #333;
-  font-weight: 500;
-}
-
-.expense-note {
-  font-size: 12px;
-  color: #999;
-  margin-top: 2px;
-}
-
-.expense-amount {
-  font-size: 18px;
-  font-weight: 700;
-  color: #e74c3c;
+  min-height: 100px;
 }
 </style>

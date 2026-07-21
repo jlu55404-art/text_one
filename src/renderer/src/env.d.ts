@@ -6,6 +6,7 @@ declare module '*.vue' {
   export default component
 }
 
+// 全局类型定义（供所有 .vue 文件使用，无需导入）
 interface CategoryRow {
   id: number
   name: string
@@ -39,22 +40,4 @@ interface StatsByCategory {
 interface StatsByMonth {
   month: string
   total: number
-}
-
-interface Window {
-  api: {
-    getAllCategories: () => Promise<{ primary: CategoryRow[]; secondary: CategoryRow[] }>
-    getPrimaryCategories: () => Promise<CategoryRow[]>
-    getSecondaryCategories: (parentId: number) => Promise<CategoryRow[]>
-    addCategory: (data: { name: string; icon: string; parentId: number | null }) => Promise<number>
-    updateCategory: (data: { id: number; name: string; icon: string }) => Promise<boolean>
-    deleteCategory: (id: number) => Promise<boolean>
-    addExpense: (data: { amount: number; categoryId: number; date: string; note?: string }) => Promise<number>
-    getExpenseList: (filters?: { startDate?: string; endDate?: string; categoryId?: number; page?: number; pageSize?: number }) => Promise<ExpenseRow[]>
-    getTodayTotal: () => Promise<number>
-    getTodayList: () => Promise<ExpenseRow[]>
-    getStatsByPrimaryCategory: (startDate: string, endDate: string) => Promise<StatsByCategory[]>
-    getStatsByMonth: (startDate: string, endDate: string) => Promise<StatsByMonth[]>
-    deleteExpense: (id: number) => Promise<boolean>
-  }
 }

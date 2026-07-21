@@ -4,26 +4,24 @@
       <h2 class="page-title">📈 统计分析</h2>
 
       <!-- 时间范围选择 -->
-      <div class="time-range-bar">
-        <el-radio-group v-model="timeRange" @change="onTimeRangeChange" size="default">
-          <el-radio-button value="thisMonth">本月</el-radio-button>
-          <el-radio-button value="lastMonth">上月</el-radio-button>
-          <el-radio-button value="last3Months">近3月</el-radio-button>
-        </el-radio-group>
-      </div>
+      <van-tabs v-model:active="timeRange" @change="onTimeRangeChange" type="card" shrink>
+        <van-tab name="thisMonth" title="本月" />
+        <van-tab name="lastMonth" title="上月" />
+        <van-tab name="last3Months" title="近3月" />
+      </van-tabs>
 
       <div v-if="!hasData" class="empty-tip">
-        <p>📊 当前时间范围内还没有消费数据</p>
+        <van-empty description="当前时间范围内还没有消费数据" />
       </div>
 
       <template v-else>
-        <!-- 饼图：分类占比 -->
+        <!-- 饼图 -->
         <div class="chart-section">
           <h3 class="chart-title">消费分类占比</h3>
           <div ref="pieChartRef" class="chart-container"></div>
         </div>
 
-        <!-- 柱状图：月度趋势 -->
+        <!-- 柱状图 -->
         <div class="chart-section">
           <h3 class="chart-title">月度消费趋势</h3>
           <div ref="barChartRef" class="chart-container"></div>
@@ -52,8 +50,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, nextTick, watch } from 'vue'
+import { ref, onMounted, nextTick } from 'vue'
 import * as echarts from 'echarts'
+import { database } from '@/database'
 
 const statsByCategory = ref<StatsByCategory[]>([])
 const statsByMonth = ref<StatsByMonth[]>([])
@@ -101,8 +100,8 @@ function getDateRange(): { start: string; end: string } {
 
 async function loadStats() {
   const { start, end } = getDateRange()
-  statsByCategory.value = await window.api.getStatsByPrimaryCategory(start, end)
-  statsByMonth.value = await window.api.getStatsByMonth(start, end)
+  statsByCategory.value = await database.getStatsByPrimaryCategory(start, end)
+  statsByMonth.value = await database.getStatsByMonth(start, end)
   hasData.value = statsByCategory.value.some(c => c.total > 0)
 
   await nextTick()
@@ -147,6 +146,9 @@ function renderPieChart() {
       }
     ]
   })
+
+  // 移动端自动调整大小
+  pieChart.resize()
 }
 
 function renderBarChart() {
@@ -191,10 +193,20 @@ function renderBarChart() {
       }
     ]
   })
+
+  barChart.resize()
 }
 
 function onTimeRangeChange() {
   loadStats()
+}
+
+// 监听 resize 重绘图表
+if (typeof window !== 'undefined') {
+  window.addEventListener('resize', () => {
+    pieChart?.resize()
+    barChart?.resize()
+  })
 }
 
 onMounted(() => {
@@ -204,35 +216,27 @@ onMounted(() => {
 
 <style scoped>
 .statistics-page {
-  max-width: 900px;
-  margin: 0 auto;
-}
-
-.time-range-bar {
-  margin-bottom: 24px;
+  padding: 12px;
 }
 
 .chart-section {
-  margin-bottom: 32px;
+  margin-bottom: 24px;
 }
 
 .chart-title {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
-  margin-bottom: 16px;
+  margin: 16px 0 8px;
   color: #333;
 }
 
 .chart-container {
   width: 100%;
-  height: 350px;
+  height: 280px;
 }
 
 .empty-tip {
-  text-align: center;
-  color: #999;
-  padding: 60px 0;
-  font-size: 16px;
+  padding: 40px 0;
 }
 
 .category-detail {
@@ -242,58 +246,58 @@ onMounted(() => {
 .detail-row {
   display: flex;
   align-items: center;
-  padding: 8px 0;
-  gap: 10px;
+  padding: 6px 0;
+  gap: 8px;
 }
 
 .detail-rank {
-  width: 24px;
+  width: 20px;
   text-align: center;
   font-weight: 700;
   color: #999;
-  font-size: 13px;
+  font-size: 12px;
 }
 
 .detail-icon {
-  font-size: 20px;
-  width: 28px;
+  font-size: 18px;
+  width: 24px;
   text-align: center;
 }
 
 .detail-name {
-  width: 70px;
-  font-size: 13px;
+  width: 60px;
+  font-size: 12px;
   color: #666;
   text-align: right;
 }
 
 .detail-bar-wrapper {
   flex: 1;
-  height: 8px;
+  height: 6px;
   background-color: #f0f0f0;
-  border-radius: 4px;
+  border-radius: 3px;
   overflow: hidden;
 }
 
 .detail-bar {
   height: 100%;
-  border-radius: 4px;
+  border-radius: 3px;
   transition: width 0.5s ease;
   min-width: 2px;
 }
 
 .detail-amount {
-  width: 90px;
+  width: 80px;
   text-align: right;
   font-weight: 600;
-  font-size: 13px;
+  font-size: 12px;
   color: #333;
 }
 
 .detail-percent {
-  width: 45px;
+  width: 40px;
   text-align: right;
-  font-size: 12px;
+  font-size: 11px;
   color: #999;
 }
 </style>

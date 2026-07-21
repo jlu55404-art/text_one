@@ -3,79 +3,100 @@
     <div class="page-card">
       <h2 class="page-title">✏️ 记一笔</h2>
 
-      <el-form label-position="top" size="large" @submit.prevent="submitExpense">
+      <van-form @submit="submitExpense">
         <!-- 金额 -->
-        <el-form-item label="金额 (¥)">
-          <el-input
-            v-model="form.amount"
-            placeholder="0.00"
-            type="number"
-            :min="0"
-            :step="0.01"
-            style="max-width: 300px;"
-            class="amount-field"
-          >
-            <template #prefix>
-              <span style="color: #999; font-weight: 600; font-size: 18px;">¥</span>
-            </template>
-          </el-input>
-        </el-form-item>
+        <van-field
+          v-model="form.amount"
+          type="number"
+          label="金额"
+          placeholder="0.00"
+          size="large"
+          :rules="[{ required: true, message: '请输入金额' }]"
+        >
+          <template #left-icon>
+            <span style="color: #999; font-weight: 700; font-size: 20px;">¥</span>
+          </template>
+        </van-field>
 
         <!-- 分类 -->
-        <el-form-item label="消费分类">
-          <CategoryPicker v-model="form.categoryId" />
-        </el-form-item>
+        <van-field
+          label="消费分类"
+          readonly
+          :model-value="categoryLabel"
+          placeholder="请选择分类"
+          is-link
+          @click="showCategoryPicker = true"
+          :rules="[{ required: true, message: '请选择分类' }]"
+        />
 
         <!-- 日期 -->
-        <el-form-item label="日期">
-          <el-date-picker
-            v-model="form.date"
-            type="date"
-            placeholder="选择日期"
-            format="YYYY/MM/DD"
-            value-format="YYYY-MM-DD"
-            style="max-width: 300px;"
-          />
-        </el-form-item>
+        <van-field
+          v-model="form.date"
+          label="日期"
+          readonly
+          is-link
+          @click="showDatePicker = true"
+        />
 
         <!-- 备注 -->
-        <el-form-item label="备注（可选）">
-          <el-input
-            v-model="form.note"
-            placeholder="例如：午餐外卖、打车去公司..."
-            type="textarea"
-            :rows="2"
-            maxlength="200"
-            show-word-limit
-          />
-        </el-form-item>
+        <van-field
+          v-model="form.note"
+          label="备注"
+          placeholder="例如：午餐外卖、打车去公司..."
+          type="textarea"
+          rows="2"
+          maxlength="200"
+          show-word-limit
+        />
 
-        <!-- 提交 -->
-        <el-form-item>
-          <el-button
+        <!-- 按钮 -->
+        <div style="margin: 20px 16px; display: flex; gap: 12px;">
+          <van-button
             type="primary"
-            size="large"
-            @click="submitExpense"
-            :disabled="!canSubmit"
+            block
+            round
+            native-type="submit"
             :loading="submitting"
           >
-            💾 保存记录
-          </el-button>
-          <el-button size="large" @click="resetForm">重置</el-button>
-        </el-form-item>
-      </el-form>
+            保存记录
+          </van-button>
+          <van-button block round @click="resetForm">
+            重置
+          </van-button>
+        </div>
+      </van-form>
     </div>
+
+    <!-- 分类选择弹窗 -->
+    <van-popup v-model:show="showCategoryPicker" position="bottom" round>
+      <CategoryPicker v-model="form.categoryId" @done="showCategoryPicker = false" />
+    </van-popup>
+
+    <!-- 日期选择弹窗 -->
+    <van-popup v-model:show="showDatePicker" position="bottom" round>
+      <van-date-picker
+        v-model="currentDate"
+        title="选择日期"
+        :min-date="minDate"
+        :max-date="maxDate"
+        @confirm="onDateConfirm"
+        @cancel="showDatePicker = false"
+      />
+    </van-popup>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ref, reactive, watch } from 'vue'
+import { showToast } from 'vant'
 import { useRouter } from 'vue-router'
+import { database } from '@/database'
 import CategoryPicker from '@/components/CategoryPicker.vue'
 
 const router = useRouter()
 const submitting = ref(false)
+const showCategoryPicker = ref(false)
+const showDatePicker = ref(false)
 
 const form = reactive({
   amount: '',
@@ -84,33 +105,67 @@ const form = reactive({
   note: ''
 })
 
-const canSubmit = computed(() => {
-  return form.amount && Number(form.amount) > 0 && form.categoryId !== null && form.date
+const categoryLabel = ref('')
+
+// 监听分类选择，自动更新显示的分类名称
+watch(() => form.categoryId, async (newId) => {
+  if (!newId) {
+    categoryLabel.value = ''
+    return
+  }
+  const data = await database.getAllCategories()
+  const sec = data.secondary.find(c => c.id === newId)
+  if (sec) {
+    const pri = data.primary.find(c => c.id === sec.parent_id)
+    categoryLabel.value = pri ? `${pri.icon} ${pri.name} · ${sec.name}` : sec.name
+  }
 })
+
+// 日期选择器数据
+const currentDate = ref([
+  new Date().getFullYear().toString(),
+  (new Date().getMonth() + 1).toString().padStart(2, '0'),
+  new Date().getDate().toString().padStart(2, '0')
+])
+const minDate = new Date(2020, 0, 1)
+const maxDate = new Date(2030, 11, 31)
+
+function onDateConfirm({ selectedValues }: { selectedValues: string[] }) {
+  form.date = `${selectedValues[0]}-${selectedValues[1].padStart(2, '0')}-${selectedValues[2].padStart(2, '0')}`
+  showDatePicker.value = false
+}
 
 function resetForm() {
   form.amount = ''
   form.categoryId = null
   form.date = new Date().toISOString().split('T')[0]
   form.note = ''
+  categoryLabel.value = ''
 }
 
 async function submitExpense() {
-  if (!canSubmit.value) return
+  if (!form.amount || Number(form.amount) <= 0) {
+    showToast('请输入金额')
+    return
+  }
+  if (!form.categoryId) {
+    showToast('请选择分类')
+    return
+  }
+
   submitting.value = true
   try {
-    await window.api.addExpense({
+    await database.addExpense({
       amount: Number(form.amount),
       categoryId: form.categoryId!,
       date: form.date,
       note: form.note
     })
-    ElMessage.success('记账成功！')
+    showToast('记账成功！')
     resetForm()
-    // 跳转到首页查看
     router.push('/')
-  } catch (err) {
-    ElMessage.error('保存失败，请重试')
+  } catch {
+    showToast('保存失败，请重试')
   } finally {
     submitting.value = false
   }
@@ -119,13 +174,10 @@ async function submitExpense() {
 
 <style scoped>
 .add-expense-page {
-  max-width: 600px;
-  margin: 0 auto;
+  padding: 12px;
 }
 
-.amount-field :deep(.el-input__inner) {
-  font-size: 24px;
-  font-weight: 700;
-  height: 56px;
+.add-expense-page .page-title {
+  margin-bottom: 8px;
 }
 </style>

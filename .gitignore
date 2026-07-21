@@ -4,6 +4,25 @@ node_modules/
 # Build output
 out/
 dist/
+*.apk
+*.ipa
+*.aab
+
+# Gradle
+.gradle/
+android/app/build/
+android/build/
+android/local.properties
+android/.gradle/
+*.iml
+
+# iOS
+ios/App/Pods/
+ios/App/App/public/
+ios/App/App/capacitor.config.json
+
+# Capacitor generated files
+capacitor.config.json
 
 # IDE
 .vscode/
@@ -23,6 +42,8 @@ Thumbs.db
 # Debug
 *.log
 npm-debug.log*
+*.tmp
+*~
 
 # Electron builder
 release/
@@ -32,3 +53,7 @@ release/
 
 # Claude Code (local settings)
 .claude/
+
+# Temp
+.cache/
+.vite/

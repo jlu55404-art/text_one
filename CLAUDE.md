@@ -109,30 +109,66 @@
 
 > 📅 最后更新：2026-07-21
 
-## 七、打包发布
-
-运行 `npm run pack:win` 即可在 `dist/` 目录生成 Windows 安装包。
-- 输出文件：`dist/jialu-jizhang-1.0.0-setup.exe`（约 98MB）
-- 同时生成 `dist/win-unpacked/` 免安装绿色版
-- 修改版本号：编辑 `package.json` 中的 `version` 字段后重新运行打包命令
-
-### 注意事项
-- 打包时需要使用国内镜像下载 Electron 二进制（已在 `electron-builder.yml` 中配置 `npmmirror.com`）
-- 代码签名已禁用（`signAndEditExecutable: false`），仅供个人本地使用
-
 | 阶段 | 状态 | 说明 |
 |------|:--:|------|
 | 产品设计 | ✅ 完成 | 功能定义、分类体系设计 |
 | 技术选型 | ✅ 完成 | Electron + Vue 3 + SQLite(sql.js) + Element Plus |
 | 项目搭建 | ✅ 完成 | 所有源代码文件已创建 |
-| 编译构建 | ✅ 完成 | `npm run build` 通过，无错误 |
-| 启动运行 | ✅ 完成 | Electron 成功启动，窗口正常显示 |
-| 打包发布 | ✅ 完成 | NSIS 安装包生成成功（98MB），存放在 `dist/` 目录 |
+| 编译构建 | ✅ 完成 | 桌面端和移动端均编译通过 |
+| 启动运行 | ✅ 完成 | Electron 桌面版成功启动 |
+| 桌面打包 | ✅ 完成 | NSIS 安装包（98MB），`npm run pack:win` |
+| 移动端改造 | ✅ 完成 | Capacitor + Vant 4，Android/iOS 原生项目已生成 |
+
+## 七、桌面版（Electron）
+
+### 命令
+
+| 命令 | 说明 |
+|------|------|
+| `npm run dev` | 启动开发环境 |
+| `npm run build` | 编译代码 |
+| `npm run pack:win` | 打包 Windows 安装包（`dist/`） |
 
 ### ✅ 已解决：Electron 启动时 `require('electron')` 解析异常
 
-**问题现象**：运行 `npm run dev` 时，`require("electron")` 返回文件路径字符串（`node_modules/electron/dist/electron.exe`）而非 Electron API 对象，导致 `electron.app` 为 `undefined`，应用崩溃。
+**根因**：上层运行环境注入了 `ELECTRON_RUN_AS_NODE=1`，导致 Electron 以纯 Node.js 模式运行，`require("electron")` 无法正确解析为 Electron API。
 
-**根因**：上层运行环境（Claude Code / VS Code 扩展）设置了环境变量 `ELECTRON_RUN_AS_NODE=1`，这会导致 Electron 以纯 Node.js 模式运行。在此模式下，Electron 的内置模块系统不会拦截 `require("electron")`，使得 Node.js 加载了 npm 包的 `electron/index.js`（该文件设计为在普通 Node.js 环境中返回 Electron 可执行文件路径）。
+**解决方案**：`scripts/electron-launcher.js` 在启动前清除该环境变量。
 
-**解决方案**：创建 `scripts/electron-launcher.js` 包装脚本，在启动 `electron-vite` 前删除 `process.env.ELECTRON_RUN_AS_NODE`。`package.json` 中的 `dev` 和 `preview` 脚本已更新为通过此包装脚本启动。
+## 八、移动版（Capacitor）
+
+> 2026-07-21：从 Element Plus 改造为 Vant 4 + Capacitor，支持 Android / iOS
+
+### 技术变更
+
+| 维度 | 桌面版 | 移动版 |
+|------|--------|--------|
+| 框架 | Electron | Capacitor |
+| UI 库 | Element Plus | Vant 4 |
+| 导航 | 侧边栏 | 底部 Tab 栏 |
+| 数据层 | Electron IPC → sql.js | sql.js 直连 + localStorage |
+
+### 命令
+
+| 命令 | 说明 |
+|------|------|
+| `npm run mobile:build` | 构建 Web + 同步到原生项目 |
+| `npm run mobile:android` | 添加 Android 平台 |
+| `npm run mobile:ios` | 添加 iOS 平台 |
+| `npm run mobile:open:android` | 在 Android Studio 中打开 |
+| `npm run mobile:open:ios` | 在 Xcode 中打开 |
+
+### 构建 APK / IPA 流程
+
+```bash
+# 1. 构建 Web 资源并同步到原生项目
+npm run mobile:build
+
+# 2. Android：用 Android Studio 打开 android/ 目录，Build → Build APK
+npm run mobile:open:android
+
+# 3. iOS：用 Xcode 打开 ios/App/App.xcodeproj，选择设备 → Product → Archive
+npm run mobile:open:ios
+```
+
+> ⚠️ iOS 打包需要 Mac 电脑 + 苹果开发者账号（$99/年）。Android 打包 Windows/Mac 均可。

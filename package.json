@@ -12,18 +12,31 @@
     "postinstall": "electron-builder install-app-deps",
     "pack": "electron-vite build && electron-builder --win",
     "pack:mac": "electron-vite build && electron-builder --mac",
-    "pack:win": "electron-vite build && electron-builder --win"
+    "pack:win": "electron-vite build && electron-builder --win",
+    "mobile:init": "npx cap init jialu记账 com.jialu.jizhang --web-dir=out/renderer",
+    "mobile:dev": "vite --config vite.mobile.config.ts",
+    "mobile:sync": "npx cap sync",
+    "mobile:android": "npx cap add android && npx cap sync",
+    "mobile:ios": "npx cap add ios && npx cap sync",
+    "mobile:open:android": "npx cap open android",
+    "mobile:open:ios": "npx cap open ios",
+    "mobile:build": "vite build --config vite.mobile.config.ts && npx cap sync"
   },
   "dependencies": {
+    "@capacitor/core": "^8.4.2",
     "echarts": "^5.5.1",
     "element-plus": "^2.9.1",
     "pinia": "^2.3.0",
     "sql.js": "^1.12.0",
+    "vant": "^4.10.0",
     "vue": "^3.5.13",
     "vue-echarts": "^7.0.3",
     "vue-router": "^4.5.0"
   },
   "devDependencies": {
+    "@capacitor/android": "^8.4.2",
+    "@capacitor/cli": "^8.4.2",
+    "@capacitor/ios": "^8.4.2",
     "@electron-toolkit/preload": "^3.0.1",
     "@electron-toolkit/utils": "^3.0.0",
     "@vitejs/plugin-vue": "^5.2.1",
